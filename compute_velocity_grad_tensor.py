@@ -2,19 +2,13 @@ import argparse
 import json
 
 import numpy as np
-from polars import col, scan_ipc
+from polars import col, concat_arr, scan_ipc
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dataset", type=str, required=True, help="Dataset name")
     parser.add_argument("--size", type=int, required=True, help="Grid size")
     parser.add_argument("--use_face_average", action="store_true", help="Whether to use face average")
-    parser.add_argument(
-        "--engine",
-        choices=("auto", "in-memory", "streaming", "gpu"),
-        default="auto",
-        help="Engine used to process the query"
-    )
     args = parser.parse_args()
 
     with open("dataset_options.json", "r") as f:
@@ -104,25 +98,16 @@ def main():
     dw_dy = (col("w_y1") - col("w_y0")) / rr
     dw_dz = (col("w_z1") - col("w_z0")) / rr
 
-    df = lf.with_columns([
-        du_dx.alias("du_dx"),
-        du_dy.alias("du_dy"),
-        du_dz.alias("du_dz"),
-        dv_dx.alias("dv_dx"),
-        dv_dy.alias("dv_dy"),
-        dv_dz.alias("dv_dz"),
-        dw_dx.alias("dw_dx"),
-        dw_dy.alias("dw_dy"),
-        dw_dz.alias("dw_dz")
-    ]).select([
-        "i", "j", "k",
-        "du_dx", "du_dy", "du_dz",
-        "dv_dx", "dv_dy", "dv_dz",
-        "dw_dx", "dw_dy", "dw_dz"
-    ]).sort(['i', 'j', 'k']).collect(engine=args.engine)
+    lf = lf.with_columns(concat_arr([
+        du_dx, du_dy, du_dz,
+        dv_dx, dv_dy, dv_dz,
+        dw_dx, dw_dy, dw_dz
+    ]).alias("velocity_grad_tensor")).select([
+        "i", "j", "k", "velocity_grad_tensor", "eps"
+    ]).sort(['i', 'j', 'k'])
 
-    df.write_csv(f"{args.dataset}_{coarsened_size}_velocity_grad_tensor.csv")
-    df.write_ipc(f"{args.dataset}_{coarsened_size}_velocity_grad_tensor.arrow")
+    lf.sink_ipc(f"{args.dataset}_{coarsened_size}_velocity_grad_tensor.arrow")
+    lf.sink_csv(f"{args.dataset}_{coarsened_size}_velocity_grad_tensor.csv")
 
 
 if __name__ == "__main__":

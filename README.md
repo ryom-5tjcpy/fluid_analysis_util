@@ -4,6 +4,21 @@
 
 ## 実行方法
 
+## インストール
+
+```sh
+uv sync
+# または pip を使用する場合
+python -m pip install .
+```
+
+インストール後は、リポジトリ外からも次のコマンドで実行できます。
+
+```sh
+fluid-analysis-util --dataset keta2_4096 --output boxcell.csv \
+  1 1 1 64 gnx gny nn u v w
+```
+
 `main.py` は、データセット名と出力先をオプションで指定し、領域の原点・サイズ・取得列を位置引数で指定します。
 
 ```text
